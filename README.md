@@ -4,7 +4,7 @@ Personal dashboard for Android and Windows. All data lives in plain JSON files �
 
 | Tab | What it does |
 |---|---|
-| **Portfolio** | Net worth by asset class (real estate, euro funds, savings, crypto, stock accounts, structured products, loans). Live prices from Yahoo Finance, pie charts, wealth projection over 1–20 years |
+| **Portfolio** | Net worth by asset class (real estate, euro funds, savings, crypto, stock accounts, structured products, loans). Live prices from Yahoo Finance, pie charts, wealth projection over 1–20 years, and a stock-market history (total and per category, 5 days to 5 years, pinch or wheel to zoom) valued at today's quantities, since the files keep no trade history; fetched from Yahoo when opened, kept 10 minutes in memory, never written to disk |
 | **Marche** | Daily walking distance, year grid, week/month/year totals |
 | **Télétravail** | Remote-work calendar for Geneva (public holidays included), remote percentage against the 40 % threshold |
 
@@ -36,7 +36,7 @@ To migrate from the old web app: unzip the export into the data folder.
 
 ```
 ui/                    Svelte UI + local logic, shared by both apps
-  src/local/           what the Go backend used to do: portfolio, projection, telework, walk, store, router
+  src/local/           what the Go backend used to do: portfolio, projection, history, telework, walk, store, router
   src/platform/        android.js (Capacitor plugin) and windows.js (local bridge)
 android/               Capacitor project; AppBridgePlugin.java = files, HTTP, self-update
 windows/               pywebview shell: window + local bridge server + updater

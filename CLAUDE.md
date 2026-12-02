@@ -9,11 +9,11 @@ Personal dashboard (Portfolio, Marche, Télétravail) as two apps sharing one in
 ```
 ui/                      Svelte 4 + Vite + Chart.js — the interface AND the business logic
   src/App.svelte         startup (load files, storage permission screen), tab bar, update badge
-  src/Portfolio.svelte, AssetModal.svelte, HoldingsModal.svelte, ProjectionPanel.svelte
+  src/Portfolio.svelte, AssetModal.svelte, HoldingsModal.svelte, ProjectionPanel.svelte, HistoryPanel.svelte
   src/Walk.svelte, Telework.svelte, Settings.svelte
   src/local/             logic ported from the old Go backend
     store.js             in-memory state + load/save of the JSON files (atomic, per-file write queue)
-    portfolio.js, projection.js, rates.js, finance.js, yahoo.js, telework.js, walk.js
+    portfolio.js, projection.js, history.js, rates.js, finance.js, yahoo.js, telework.js, walk.js
     router.js            answers the components' fetch('/api/...') calls from the local state
     update.js            checks the GitHub release « latest »
   src/platform/          android.js (Capacitor plugin AppBridge) / windows.js (HTTP bridge)

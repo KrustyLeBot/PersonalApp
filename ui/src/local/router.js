@@ -4,6 +4,7 @@ import { HttpError } from './errors.js';
 import { save } from './store.js';
 import { isReadOnly } from './syncGuard.js';
 import * as portfolio from './portfolio.js';
+import * as history from './history.js';
 import * as projection from './projection.js';
 import * as rates from './rates.js';
 import * as telework from './telework.js';
@@ -36,6 +37,8 @@ route('POST', '/api/portfolio/refresh', async () => {
   await portfolio.refreshTickers();
   return { status: 'ok' };
 });
+
+route('GET', '/api/portfolio/history/{range}', ({ params }) => history.history(params.range));
 
 route('PUT', '/api/portfolio/projection/rates/{key}/rate-override', ({ params, body }) =>
   projection.setRateOverride(params.key, body.rate),

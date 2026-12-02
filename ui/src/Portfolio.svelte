@@ -4,6 +4,7 @@
   import AssetModal from './AssetModal.svelte';
   import HoldingsModal from './HoldingsModal.svelte';
   import ProjectionPanel from './ProjectionPanel.svelte';
+  import HistoryPanel from './HistoryPanel.svelte';
   import { autoRefreshIfStale } from './lib/dailyRefresh.js';
 
   Chart.register(ArcElement, PieController, Tooltip, Legend);
@@ -24,7 +25,8 @@
   let showHoldingsModal = false;
   let selectedAccount = null;
 
-  let showProjection = false;
+  // 'charts' (the default view), 'projection' or 'history'.
+  let view = 'charts';
 
   let typeChartEl, tickerChartEl;
   let typeChart, tickerChart;
@@ -201,11 +203,11 @@
     return groups;
   }
 
-  function toggleProjection() {
-    showProjection = !showProjection;
+  function toggleView(next) {
+    view = view === next ? 'charts' : next;
     // Coming back to the charts view remounts the canvases; redraw once the
     // {:else} block is in the DOM (Chart.js needs a live canvas element).
-    if (!showProjection) setTimeout(renderCharts, 50);
+    if (view === 'charts') setTimeout(renderCharts, 50);
   }
 
   function openCreateAsset() { editingAsset = null; showAssetModal = true; }
@@ -305,15 +307,24 @@
           {refreshing ? 'Rafraîchissement...' : '↻ Rafraîchir cotations'}
         </button>
         <button class="btn-primary" on:click={openCreateAsset}>+ Ajouter un actif</button>
-        <button class="btn-projection {showProjection ? 'active' : ''}" on:click={toggleProjection}>
+        {#if hasStocks}
+          <button class="btn-projection {view === 'history' ? 'active' : ''}" on:click={() => toggleView('history')}>
+            🕒 Historique
+          </button>
+        {/if}
+        <button class="btn-projection {view === 'projection' ? 'active' : ''}" on:click={() => toggleView('projection')}>
           📈 Projection
         </button>
       </div>
     </div>
 
-    {#if showProjection}
+    {#if view === 'projection'}
       <div class="projection-section">
         <ProjectionPanel {confidential} />
+      </div>
+    {:else if view === 'history'}
+      <div class="projection-section">
+        <HistoryPanel {confidential} />
       </div>
     {:else}
     <!-- Charts -->

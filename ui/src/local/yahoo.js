@@ -94,3 +94,15 @@ export async function fetchCagr(ticker) {
   const result = await chart(ticker, 'range=max&interval=1mo');
   return cagrFromSeries(result.timestamp, result.indicators?.quote?.[0]?.close, ticker);
 }
+
+// Closing prices over `range` at `interval` (Yahoo's own values, e.g. "1mo" / "1d"), with the exchange's
+// UTC offset so a day can be named in the exchange's own calendar.
+export async function fetchCloses(ticker, range, interval) {
+  const result = await chart(ticker, `range=${range}&interval=${interval}`);
+  return {
+    ticker,
+    timestamps: result.timestamp || [],
+    closes: result.indicators?.quote?.[0]?.close || [],
+    gmtoffset: result.meta?.gmtoffset || 0,
+  };
+}

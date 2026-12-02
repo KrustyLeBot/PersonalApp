@@ -218,3 +218,49 @@ test('an unparsable file is read again once, then reported', async () => {
   assert.equal(disk['telework.json'], '{broken');
   delete disk['telework.json'];
 });
+
+const { bourseGroups, buildHistory } = await import('./history.js');
+
+test('history groups: bourse accounts only, shares summed per ticker, by category', () => {
+  const groups = bourseGroups({
+    assets: [
+      { type: 'bourse', holdings: [{ ticker: 'CW8.PA', shares: 2 }, { ticker: 'AAPL', shares: 1 }] },
+      { type: 'bourse', holdings: [{ ticker: 'CW8.PA', shares: 3 }, { ticker: 'ZERO', shares: 0 }] },
+      { type: 'crypto', holdings: [{ ticker: 'BTC-EUR', shares: 1 }] },
+    ],
+    ticker_categories: { 'CW8.PA': 'Monde' },
+  });
+  assert.deepEqual(groups, [
+    { label: 'AAPL', holdings: [{ ticker: 'AAPL', shares: 1 }] },
+    { label: 'Monde', holdings: [{ ticker: 'CW8.PA', shares: 5 }] },
+  ]);
+});
+
+test('history: exchanges aligned by their own day, gaps keep the last close', () => {
+  const day = (d, hourUtc) => Date.UTC(2026, 10, d, hourUtc) / 1000;
+  const groups = [
+    { label: 'Monde', holdings: [{ ticker: 'CW8.PA', shares: 2 }] },
+    { label: 'AAPL', holdings: [{ ticker: 'AAPL', shares: 1 }] },
+  ];
+  const quotes = [
+    // Paris quotes at 08:00 UTC; no quote on the 25th (holiday), and a null close on the 26th.
+    { ticker: 'CW8.PA', gmtoffset: 3600, timestamps: [day(24, 8), day(26, 8), day(27, 8)], closes: [10, null, 12] },
+    // New York quotes at 14:30 UTC, starting a day later.
+    { ticker: 'AAPL', gmtoffset: -18000, timestamps: [day(25, 14), day(26, 14), day(27, 14)], closes: [100, 101, 102] },
+  ];
+  const h = buildHistory(groups, quotes, 'day');
+  assert.deepEqual(h.x, [24, 25, 26, 27].map((d) => Date.UTC(2026, 10, d)));
+  assert.deepEqual(h.series.find((s) => s.label === 'Monde').values, [20, 20, 20, 24]);
+  assert.deepEqual(h.series.find((s) => s.label === 'AAPL').values, [100, 100, 101, 102]);
+  assert.deepEqual(h.total, [120, 120, 121, 126]);
+  assert.deepEqual(h.missing, []);
+});
+
+test('history: a ticker Yahoo did not answer is reported, not counted as zero', () => {
+  const groups = [{ label: 'X', holdings: [{ ticker: 'A', shares: 1 }, { ticker: 'B', shares: 1 }] }];
+  const h = buildHistory(groups, [{ ticker: 'A', gmtoffset: 0, timestamps: [3600, 7200], closes: [5, 6] }], 'hour');
+  assert.deepEqual(h.x, [3600000, 7200000]);
+  assert.deepEqual(h.total, [5, 6]);
+  assert.deepEqual(h.series[0].tickers, ['A']);
+  assert.deepEqual(h.missing, ['B']);
+});
