@@ -37,25 +37,34 @@
   onMount(() => load(range));
   onDestroy(() => chart?.destroy());
 
+  // Only the last range asked for is shown: a slow answer for an earlier tap is dropped.
+  let latest = 0;
+
   async function load(key) {
+    const request = ++latest;
     range = key;
     sessionStorage.setItem('history.range', key);
     loading = true;
     error = '';
     try {
       const res = await fetch(`/api/portfolio/history/${key}`);
-      if (!res.ok) throw new Error(await res.text());
-      data = await res.json();
+      const body = res.ok ? await res.json() : new Error(await res.text());
+      if (request !== latest) return;
+      if (body instanceof Error) throw body;
+      data = body;
       if (selected !== TOTAL && !data.series.some((s) => s.label === selected)) selected = TOTAL;
       lo = 0;
       hi = Math.max(0, data.x.length - 1);
       zoomed = false;
     } catch (e) {
+      if (request !== latest) return;
       error = e.message;
     } finally {
-      loading = false;
-      await tick();
-      render();
+      if (request === latest) {
+        loading = false;
+        await tick();
+        render();
+      }
     }
   }
 
@@ -234,8 +243,7 @@
       <button
         class="range" class:active={range === r.key} title={r.title}
         role="tab" aria-selected={range === r.key}
-        disabled={loading}
-        on:click={() => range !== r.key && load(r.key)}
+        on:click={() => (range !== r.key || error) && load(r.key)}
       >{r.label}</button>
     {/each}
   </div>
@@ -300,9 +308,8 @@
     background: transparent; border: none; color: #94a3b8; font-size: .85rem; font-weight: 600;
     padding: .4rem .85rem; border-radius: 999px; cursor: pointer; transition: background .15s, color .15s;
   }
-  .range:hover:not(:disabled) { color: #f1f5f9; }
+  .range:hover { color: #f1f5f9; }
   .range.active { background: #334155; color: #f1f5f9; }
-  .range:disabled { cursor: default; }
 
   .head { margin-bottom: 1rem; transition: opacity .15s; }
   .head-label { font-size: .8rem; color: #64748b; text-transform: uppercase; letter-spacing: .05em; }

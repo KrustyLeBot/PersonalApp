@@ -31,6 +31,8 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Iterator;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /**
@@ -42,6 +44,9 @@ public class AppBridgePlugin extends Plugin {
     private static final String DATA_FOLDER = "Documents/PersonalDashboard";
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9_.-]+");
     private static final String UPDATE_FILE = "update.apk";
+    // Capacitor runs every plugin call on one shared thread: a slow request there held up the
+    // other requests and every file read and write behind it. Requests get their own threads.
+    private final ExecutorService http = Executors.newFixedThreadPool(4);
 
     private File dataDir() {
         return new File(Environment.getExternalStorageDirectory(), DATA_FOLDER);
@@ -90,6 +95,7 @@ public class AppBridgePlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         if (syncHandle != null) syncHandle.cancel();
+        http.shutdownNow();
     }
 
     @PluginMethod
@@ -192,8 +198,8 @@ public class AppBridgePlugin extends Plugin {
 
     private HttpURLConnection open(String url, JSObject headers) throws IOException {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(30000);
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(20000);
         conn.setInstanceFollowRedirects(true);
         if (headers != null) {
             Iterator<String> keys = headers.keys();
@@ -212,9 +218,14 @@ public class AppBridgePlugin extends Plugin {
             call.reject("Seules les URL https sont autorisées");
             return;
         }
+        JSObject headers = call.getObject("headers");
+        http.execute(() -> get(call, url, headers));
+    }
+
+    private void get(PluginCall call, String url, JSObject headers) {
         HttpURLConnection conn = null;
         try {
-            conn = open(url, call.getObject("headers"));
+            conn = open(url, headers);
             int status = conn.getResponseCode();
             InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
             ByteArrayOutputStream buf = new ByteArrayOutputStream();

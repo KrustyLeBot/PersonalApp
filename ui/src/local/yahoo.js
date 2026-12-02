@@ -27,9 +27,21 @@ export async function mapLimited(items, fn, limit = 4) {
   return results;
 }
 
+// A request the network never answers must not hold the page: the caller gets an error instead.
+const DEADLINE_MS = 20000;
+
+function withDeadline(promise, what) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} : pas de réponse en ${DEADLINE_MS / 1000} s`)), DEADLINE_MS);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 async function chartFrom(host, ticker, query) {
   const url = `https://${host}/v8/finance/chart/${encodeURIComponent(ticker)}?${query}`;
-  const res = await platform.httpGet(url, HEADERS);
+  const res = await withDeadline(platform.httpGet(url, HEADERS), ticker);
+  if (res.status === 429) throw new Error(`Yahoo refuse les requêtes trop nombreuses (HTTP 429) pour ${ticker}, réessaie dans une minute`);
   let parsed;
   try {
     parsed = JSON.parse(res.body);
